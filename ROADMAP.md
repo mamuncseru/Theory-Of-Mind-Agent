@@ -1,0 +1,82 @@
+# Roadmap — Theory-of-Mind Agent
+
+**Goal.** Build an agent that maintains an explicit, inspectable belief model of
+another agent — what it *knows*, what it *wants*, and what it *falsely believes* —
+updates that model from observed actions, and uses it to act. Show that the model
+pays for itself: measure task success and belief-prediction accuracy against a
+baseline agent that has no explicit ToM model, on scenarios built around
+information asymmetry and false belief.
+
+## Design commitments
+
+These are the decisions that make the result meaningful rather than circular.
+
+1. **False beliefs are emergent, not scripted.** Every agent's belief is a
+   *last-observed-value* store over a partially observable world. If Alice leaves
+   the room and Bob moves the ball, Alice's belief is stale *because the simulator
+   never delivered her an observation* — nobody writes `alice.false_belief = True`.
+   The Sally–Anne structure falls out of the observation model.
+2. **The other agent genuinely acts on its beliefs.** The partner/opponent plans
+   over *its own* belief-world, so a wrong belief produces wrong behaviour that is
+   actually observable. Predicting it is a real inference problem.
+3. **Ground truth for belief accuracy is readable.** Because the other agent is
+   simulated, its true internal belief state is available to the scorer (never to
+   the ego agent). So "did the ToM model correctly represent what the other
+   believes" is directly measurable, not a proxy.
+4. **The baseline differs in exactly one thing.** `NoToM` shares the ego's
+   planner, policy, and action space; it only replaces perspective-taking with
+   *projection* — it assumes the other knows what the ego knows. Any performance
+   gap is attributable to the ToM model, not to a better planner.
+5. **Everything runs offline.** No API key is required for the full experiment;
+   the LLM layer is an additional arm with a scripted client for tests.
+
+## Phases
+
+- [x] **Phase 0 — Scaffold.** Repo, venv, package skeleton, pytest, roadmap, smoke tests.
+- [ ] **Phase 1 — World model.** Grid with rooms/doors, movable objects, opaque
+      containers, agent state, action grammar, deterministic serialization.
+- [ ] **Phase 2 — Environment.** Visibility model (room-scoped + container opacity),
+      observation generation per agent, transition semantics, episode loop, seeding.
+- [ ] **Phase 3 — Belief & belief-driven actors.** `WorldBelief` last-observed-value
+      store, observation → belief update, an actor that plans on its belief so
+      false beliefs produce false behaviour.
+- [ ] **Phase 4 — Planner.** Goal-conditioned planner over a belief-world
+      (navigate → open → take → deliver, with search-on-failure), plus a
+      softmax-rational action distribution to serve as the likelihood term.
+- [ ] **Phase 5 — ToM part 1: perspective taking.** Maintain a model of the other's
+      knowledge by simulating *their* observability; freeze unobserved facts;
+      flag divergence from ground truth as an explicit false belief.
+- [ ] **Phase 6 — ToM part 2: inverse planning.** Bayesian posterior over
+      (goal, belief-hypothesis) from the observed action sequence, using the
+      Phase-4 planner as the likelihood; produce next-action predictions.
+- [ ] **Phase 7 — Baselines.** Common `Predictor` interface; `NoToMPredictor`
+      (projection), plus frequency and uniform floors.
+- [ ] **Phase 8 — Scenario suite.** Cooperative and competitive scenarios with and
+      without information asymmetry, including canonical false-belief structures;
+      seeded generator + hand-authored diagnostic cases.
+- [ ] **Phase 9 — Ego policies.** Turning predictions into behaviour: cooperative
+      complement/belief-repair (`tell`), competitive intercept/preempt.
+- [ ] **Phase 10 — Evaluation harness.** Metrics (task success, next-action
+      accuracy, belief-state accuracy, goal-inference latency, false-belief
+      subset), run matrix, bootstrap confidence intervals, markdown report.
+- [ ] **Phase 11 — LLM ToM arm.** Structured-output predictor over a narrated
+      belief model vs. a raw-history predictor; scripted client offline, live via
+      `ANTHROPIC_API_KEY`.
+- [ ] **Phase 12 — Demo & write-up.** `examples/offline_demo.py`, README, final
+      results.
+
+## Metrics (what Phase 10 reports)
+
+| Metric | Definition |
+| --- | --- |
+| Task success | Scenario-specific goal achieved within the step budget |
+| Next-action accuracy | Top-1 accuracy predicting the other's next action |
+| Action log-loss | Calibration of the predicted action distribution |
+| Belief-state accuracy | Fraction of tracked facts where the model's *belief about the other's belief* matches the other's actual belief |
+| False-belief subset | All of the above, restricted to steps where the other's belief diverges from the true world |
+| Goal-inference latency | Steps until the posterior's argmax is the other's true goal, and stays there |
+
+## Status log
+
+- **2026-08-15** — Phase 0 complete. Repo initialised, venv on Python 3.11,
+  package skeleton in place.
