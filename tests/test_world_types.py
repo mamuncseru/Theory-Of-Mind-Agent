@@ -90,6 +90,46 @@ def test_doorway_connects_the_two_rooms(grid):
     assert Position(6, 2) in reachable
 
 
+def test_distance_counts_steps_not_crow_flies(grid):
+    # (1,1) -> (6,1) is 5 apart in a straight line, but the wall forces a detour
+    # down to the doorway at (5,2) and back up.
+    assert Position(1, 1).manhattan(Position(6, 1)) == 5
+    assert grid.distance(Position(1, 1), Position(6, 1)) == 7
+
+
+def test_distance_to_self_is_zero(grid):
+    assert grid.distance(Position(1, 1), Position(1, 1)) == 0
+
+
+def test_distance_to_a_wall_is_none(grid):
+    assert grid.distance(Position(1, 1), Position(0, 0)) is None
+
+
+def test_step_towards_follows_a_shortest_path(grid):
+    here, there = Position(1, 1), Position(7, 3)
+    steps = 0
+    while here != there:
+        direction = grid.step_towards(here, there)
+        assert direction is not None
+        here = here.step(direction)
+        steps += 1
+        assert steps < 50, "walked in a circle"
+    assert steps == grid.distance(Position(1, 1), there)
+
+
+def test_step_towards_at_the_destination_is_none(grid):
+    assert grid.step_towards(Position(1, 1), Position(1, 1)) is None
+
+
+def test_step_towards_unreachable_is_none(grid):
+    assert grid.step_towards(Position(1, 1), Position(0, 0)) is None
+
+
+def test_distance_map_is_memoised(grid):
+    first = grid.distance_map(Position(1, 1))
+    assert grid.distance_map(Position(1, 1)) is first
+
+
 def test_layout_rejects_orphan_doorway():
     with pytest.raises(ValueError, match="connects no rooms"):
         GridMap.from_ascii("###\n#+#\n###")

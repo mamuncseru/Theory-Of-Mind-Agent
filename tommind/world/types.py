@@ -14,6 +14,7 @@ frozen values, and the map is never copied.
 
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Iterable, Iterator, Mapping
@@ -97,6 +98,7 @@ class GridMap:
         }
 
         # Visibility is a pure function of the layout, so precompute it once.
+        self._distances: dict[Position, dict[Position, int]] = {}
         self._visible: dict[Position, frozenset[Position]] = {}
         for cell, room_ids in self.rooms_of.items():
             seen: set[Position] = set()
@@ -131,6 +133,49 @@ class GridMap:
 
     def room_cells(self, room_id: str) -> frozenset[Position]:
         return self.rooms[room_id].cells
+
+    # -- pathfinding -----------------------------------------------------
+    #
+    # The map is static and tiny, so a breadth-first flood from each source is
+    # both exact and cheap. Results are memoised on the instance: planners call
+    # this thousands of times while evaluating hypothetical futures.
+
+    def distance_map(self, source: Position) -> dict[Position, int]:
+        """Step counts from ``source`` to every reachable cell."""
+        cached = self._distances.get(source)
+        if cached is not None:
+            return cached
+
+        dist = {source: 0}
+        frontier = deque([source])
+        while frontier:
+            cell = frontier.popleft()
+            for _, nxt in self.neighbours(cell):
+                if nxt not in dist:
+                    dist[nxt] = dist[cell] + 1
+                    frontier.append(nxt)
+        self._distances[source] = dist
+        return dist
+
+    def distance(self, source: Position, target: Position) -> int | None:
+        """Steps between two cells, or ``None`` if there is no route."""
+        return self.distance_map(target).get(source)
+
+    def step_towards(self, source: Position, target: Position) -> Direction | None:
+        """The first move of a shortest path, or ``None`` if already there or
+        unreachable. Ties break on a fixed direction order, so plans are
+        reproducible."""
+        if source == target:
+            return None
+        dist = self.distance_map(target)
+        if source not in dist:
+            return None
+        best = dist[source]
+        for direction in Direction:
+            nxt = source.step(direction)
+            if dist.get(nxt, best) < best:
+                return direction
+        return None
 
     # -- construction ----------------------------------------------------
 

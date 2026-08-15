@@ -40,7 +40,7 @@ These are the decisions that make the result meaningful rather than circular.
 - [x] **Phase 3 — Belief state.** `WorldBelief` last-observed-value store;
       observation → belief update with negative evidence (looking and not finding
       rules a location *out*) and testimony; materialise a believed world.
-- [ ] **Phase 4 — Planner & belief-driven actors.** Goal-conditioned planner over
+- [x] **Phase 4 — Planner & belief-driven actors.** Goal-conditioned planner over
       the *believed* world (navigate → open → take → deliver, search on failure),
       a softmax-rational action distribution to serve as the likelihood term, and
       an actor that acts on its belief so false beliefs produce false behaviour.
@@ -93,3 +93,13 @@ These are the decisions that make the result meaningful rather than circular.
   searcher moves on instead of re-opening the same empty box), testimony, and
   `imagine()` to materialise the believed world for the planner. Sally-Anne now
   runs end to end with nothing about the false belief scripted.
+- **2026-08-15** — Phase 4 complete. BFS navigation memoised on the map; a
+  goal-conditioned planner over the *believed* world with an expected
+  sequential-search heuristic; softmax-rational action distribution that shares
+  the cost model with behaviour; `BeliefDrivenActor`. Two cost-model bugs found
+  and fixed by the tests: an agent that would not open a box because looking can
+  only disappoint (fixed by making the value of looking an expectation over
+  finding), and a planner that never recognised goal completion (fixed by
+  `believes_satisfied`). A false-belief actor now detours to the wrong box,
+  finds it empty, and re-routes — 8 steps against 5 for a true belief, with
+  nothing scripted.
