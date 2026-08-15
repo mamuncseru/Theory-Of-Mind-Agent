@@ -47,7 +47,7 @@ These are the decisions that make the result meaningful rather than circular.
 - [x] **Phase 5 — ToM part 1: perspective taking.** Maintain a model of the other's
       knowledge by simulating *their* observability; freeze unobserved facts;
       flag divergence from ground truth as an explicit false belief.
-- [ ] **Phase 6 — ToM part 2: inverse planning.** Bayesian posterior over
+- [x] **Phase 6 — ToM part 2: inverse planning.** Bayesian posterior over
       (goal, belief-hypothesis) from the observed action sequence, using the
       Phase-4 planner as the likelihood; produce next-action predictions.
 - [ ] **Phase 7 — Baselines.** Common `Predictor` interface; `NoToMPredictor`
@@ -111,3 +111,16 @@ These are the decisions that make the result meaningful rather than circular.
   `TheoryOfMind` tracks knows / wants / falsely-believes, the last of these
   derived rather than stored, and it verifiably matches the other agent's real
   internal belief on the Sally-Anne trace.
+- **2026-08-15** — Phase 6 complete. `InversePlanner`: Bayesian posterior over
+  (goal × **stance**), where a stance is *whose worldview they are acting on* —
+  `tracked` (the belief perspective taking attributed to them) vs `informed`
+  ("they know what I know"). Carrying both makes the false-belief conclusion
+  empirical rather than merely deductive, and it recovers if the other turns out
+  to have been informed after all. Likelihood is the Phase-4 softmax evaluated
+  in the hypothesised belief, so behaviour and inference share one cost model.
+  Ordered sync → predict → record cycle guarantees the distribution used to
+  predict is the one used to score. On the staged trace P(stale) goes 0.50 →
+  1.00 as Alice walks to the wrong box, and the MAP explanation lands on
+  `fetch ball [tracked]` at 99.7%.
+  A third cost-model bug fell out: picking up an irrelevant item scored as free,
+  so agents cycled take/drop forever. Hands are now modelled as a resource.

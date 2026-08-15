@@ -250,22 +250,35 @@ class Planner:
                 return 0.0
             return _travel(grid, agent.pos, goal.dropoff) + ACT_COST
 
+        # You have one pair of hands. Carrying something irrelevant costs a step
+        # to put down before the goal item can be picked up — without this, the
+        # planner sees grabbing junk as free and will happily take and drop an
+        # unrelated item forever, since neither move changes the distance to the
+        # thing it actually wants.
+        encumbered = ACT_COST if agent.holding is not None else 0.0
+
         location = state.items.get(goal.item)
         if location is None:
-            return self._search_cost(state, agent.pos, goal, set(ruled_out))
+            return encumbered + self._search_cost(state, agent.pos, goal, set(ruled_out))
 
         match location:
             case Held():
                 return UNREACHABLE  # somebody else has it
             case AtCell(pos=pos):
-                return _travel(grid, agent.pos, pos) + ACT_COST + self._delivery(grid, pos, goal)
+                return (
+                    encumbered
+                    + _travel(grid, agent.pos, pos)
+                    + ACT_COST
+                    + self._delivery(grid, pos, goal)
+                )
             case InContainer(container=cid):
                 container = state.containers.get(cid)
                 if container is None:
                     return UNREACHABLE
                 opening = 0.0 if container.is_open else ACT_COST
                 return (
-                    _travel(grid, agent.pos, container.pos)
+                    encumbered
+                    + _travel(grid, agent.pos, container.pos)
                     + opening
                     + ACT_COST
                     + self._delivery(grid, container.pos, goal)

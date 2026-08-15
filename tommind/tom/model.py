@@ -131,6 +131,11 @@ class TheoryOfMind:
         )
         return change
 
+    def note_action(self, action: Action, time: int | None = None) -> None:
+        """Log an action the ego witnessed the other take."""
+        when = time if time is not None else self._last_seen_time
+        self.witnessed.append((when, action))
+
     # -- what the ego concludes -----------------------------------------
 
     def attributed_false_beliefs(
