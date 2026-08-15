@@ -33,7 +33,7 @@ These are the decisions that make the result meaningful rather than circular.
 ## Phases
 
 - [x] **Phase 0 — Scaffold.** Repo, venv, package skeleton, pytest, roadmap, smoke tests.
-- [ ] **Phase 1 — World model.** Grid with rooms/doors, movable objects, opaque
+- [x] **Phase 1 — World model.** Grid with rooms/doors, movable objects, opaque
       containers, agent state, action grammar, deterministic serialization.
 - [ ] **Phase 2 — Environment.** Visibility model (room-scoped + container opacity),
       observation generation per agent, transition semantics, episode loop, seeding.
@@ -80,3 +80,6 @@ These are the decisions that make the result meaningful rather than circular.
 
 - **2026-08-15** — Phase 0 complete. Repo initialised, venv on Python 3.11,
   package skeleton in place.
+- **2026-08-15** — Phase 1 complete. Grid/room/doorway map with precomputed
+  visibility, item-location union (floor / container / carried), fact table for
+  scoring, and the eight-verb action grammar including `Tell`.
