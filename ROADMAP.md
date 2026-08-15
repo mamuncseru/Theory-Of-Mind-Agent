@@ -37,12 +37,13 @@ These are the decisions that make the result meaningful rather than circular.
       containers, agent state, action grammar, deterministic serialization.
 - [x] **Phase 2 — Environment.** Visibility model (room-scoped + container opacity),
       observation generation per agent, transition semantics, episode loop, seeding.
-- [ ] **Phase 3 — Belief & belief-driven actors.** `WorldBelief` last-observed-value
-      store, observation → belief update, an actor that plans on its belief so
-      false beliefs produce false behaviour.
-- [ ] **Phase 4 — Planner.** Goal-conditioned planner over a belief-world
-      (navigate → open → take → deliver, with search-on-failure), plus a
-      softmax-rational action distribution to serve as the likelihood term.
+- [x] **Phase 3 — Belief state.** `WorldBelief` last-observed-value store;
+      observation → belief update with negative evidence (looking and not finding
+      rules a location *out*) and testimony; materialise a believed world.
+- [ ] **Phase 4 — Planner & belief-driven actors.** Goal-conditioned planner over
+      the *believed* world (navigate → open → take → deliver, search on failure),
+      a softmax-rational action distribution to serve as the likelihood term, and
+      an actor that acts on its belief so false beliefs produce false behaviour.
 - [ ] **Phase 5 — ToM part 1: perspective taking.** Maintain a model of the other's
       knowledge by simulating *their* observability; freeze unobserved facts;
       flag divergence from ground truth as an explicit false belief.
@@ -87,3 +88,8 @@ These are the decisions that make the result meaningful rather than circular.
   container opacity, held-item visibility, `Tell` messages) that reports *where
   the agent looked* so negative evidence can falsify a stale belief; full
   transition semantics with quiet failure for impossible actions.
+- **2026-08-15** — Phase 3 complete. `WorldBelief`: last-observed-value store
+  with provenance, negative evidence recorded as *ruled-out values* (so a
+  searcher moves on instead of re-opening the same empty box), testimony, and
+  `imagine()` to materialise the believed world for the planner. Sally-Anne now
+  runs end to end with nothing about the false belief scripted.
