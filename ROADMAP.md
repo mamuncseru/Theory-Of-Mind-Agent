@@ -35,7 +35,7 @@ These are the decisions that make the result meaningful rather than circular.
 - [x] **Phase 0 — Scaffold.** Repo, venv, package skeleton, pytest, roadmap, smoke tests.
 - [x] **Phase 1 — World model.** Grid with rooms/doors, movable objects, opaque
       containers, agent state, action grammar, deterministic serialization.
-- [ ] **Phase 2 — Environment.** Visibility model (room-scoped + container opacity),
+- [x] **Phase 2 — Environment.** Visibility model (room-scoped + container opacity),
       observation generation per agent, transition semantics, episode loop, seeding.
 - [ ] **Phase 3 — Belief & belief-driven actors.** `WorldBelief` last-observed-value
       store, observation → belief update, an actor that plans on its belief so
@@ -83,3 +83,7 @@ These are the decisions that make the result meaningful rather than circular.
 - **2026-08-15** — Phase 1 complete. Grid/room/doorway map with precomputed
   visibility, item-location union (floor / container / carried), fact table for
   scoring, and the eight-verb action grammar including `Tell`.
+- **2026-08-15** — Phase 2 complete. Observation model (room-scoped sight,
+  container opacity, held-item visibility, `Tell` messages) that reports *where
+  the agent looked* so negative evidence can falsify a stale belief; full
+  transition semantics with quiet failure for impossible actions.

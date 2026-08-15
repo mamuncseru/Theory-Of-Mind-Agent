@@ -13,6 +13,7 @@ from .actions import (
     Wait,
     action_label,
 )
+from .env import Environment, Message, Observation, cells_of_rooms
 from .types import (
     AgentPosFact,
     AgentState,
@@ -46,6 +47,7 @@ __all__ = [
     "ContainerOpenFact",
     "Direction",
     "Drop",
+    "Environment",
     "FactKey",
     "FactValue",
     "GridMap",
@@ -53,7 +55,9 @@ __all__ = [
     "InContainer",
     "ItemLocFact",
     "ItemLocation",
+    "Message",
     "Move",
+    "Observation",
     "Open",
     "Position",
     "Put",
@@ -63,6 +67,7 @@ __all__ = [
     "Wait",
     "WorldState",
     "action_label",
+    "cells_of_rooms",
     "describe_value",
     "facts_agree",
     "world_facts",
