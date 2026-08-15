@@ -44,7 +44,7 @@ These are the decisions that make the result meaningful rather than circular.
       the *believed* world (navigate → open → take → deliver, search on failure),
       a softmax-rational action distribution to serve as the likelihood term, and
       an actor that acts on its belief so false beliefs produce false behaviour.
-- [ ] **Phase 5 — ToM part 1: perspective taking.** Maintain a model of the other's
+- [x] **Phase 5 — ToM part 1: perspective taking.** Maintain a model of the other's
       knowledge by simulating *their* observability; freeze unobserved facts;
       flag divergence from ground truth as an explicit false belief.
 - [ ] **Phase 6 — ToM part 2: inverse planning.** Bayesian posterior over
@@ -103,3 +103,11 @@ These are the decisions that make the result meaningful rather than circular.
   `believes_satisfied`). A false-belief actor now detours to the wrong box,
   finds it empty, and re-routes — 8 steps against 5 for a true belief, with
   nothing scripted.
+- **2026-08-15** — Phase 5 complete. Perspective taking via **common ground**:
+  an observation is attributed to the other agent only over
+  `visible_from(them) ∩ visible_from(me)`, so the ego never credits knowledge it
+  does not hold itself. When the other leaves, common ground empties, the
+  modelled belief freezes, and the false-belief attribution appears on its own.
+  `TheoryOfMind` tracks knows / wants / falsely-believes, the last of these
+  derived rather than stored, and it verifiably matches the other agent's real
+  internal belief on the Sally-Anne trace.
