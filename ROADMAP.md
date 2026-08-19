@@ -52,7 +52,7 @@ These are the decisions that make the result meaningful rather than circular.
       Phase-4 planner as the likelihood; produce next-action predictions.
 - [x] **Phase 7 — Baselines.** Common `Predictor` interface; `NoToMPredictor`
       (projection), plus frequency and uniform floors.
-- [ ] **Phase 8 — Scenario suite.** Cooperative and competitive scenarios with and
+- [x] **Phase 8 — Scenario suite.** Cooperative and competitive scenarios with and
       without information asymmetry, including canonical false-belief structures;
       seeded generator + hand-authored diagnostic cases.
 - [ ] **Phase 9 — Ego policies.** Turning predictions into behaviour: cooperative
@@ -137,3 +137,13 @@ These are the decisions that make the result meaningful rather than circular.
   The sharpest single finding: the baseline infers the **wrong goal with total
   confidence** (`fetch key`, p=1.0) because a wrong goal is the only explanation
   of anomalous behaviour it can represent — it cannot say "she is misinformed".
+- **2026-08-19** — Phase 8 complete. Scenarios are built by *playing a prologue*,
+  not by writing beliefs into heads: the partner walks to the box, opens it, and
+  the simulator delivers the observation. 6 templates (cooperative/competitive ×
+  control/ignorance/false-belief) × 2 layouts × N seeds = 96 episodes at 8 seeds.
+  Every episode is asserted to match its condition label. Two things the build
+  had to get right: the relocating agent must **shut the lids**, or the partner
+  sees the empty box the moment the room comes into view and the false belief
+  never drives any behaviour; and the false-belief slice is scoped to the **goal
+  item**, since beliefs about where the other agent is standing go stale
+  constantly and would otherwise put every episode in the false-belief bucket.
