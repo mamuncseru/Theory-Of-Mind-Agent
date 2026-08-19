@@ -50,7 +50,7 @@ These are the decisions that make the result meaningful rather than circular.
 - [x] **Phase 6 — ToM part 2: inverse planning.** Bayesian posterior over
       (goal, belief-hypothesis) from the observed action sequence, using the
       Phase-4 planner as the likelihood; produce next-action predictions.
-- [ ] **Phase 7 — Baselines.** Common `Predictor` interface; `NoToMPredictor`
+- [x] **Phase 7 — Baselines.** Common `Predictor` interface; `NoToMPredictor`
       (projection), plus frequency and uniform floors.
 - [ ] **Phase 8 — Scenario suite.** Cooperative and competitive scenarios with and
       without information asymmetry, including canonical false-belief structures;
@@ -124,3 +124,16 @@ These are the decisions that make the result meaningful rather than circular.
   `fetch ball [tracked]` at 99.7%.
   A third cost-model bug fell out: picking up an irrelevant item scored as free,
   so agents cycled take/drop forever. Hands are now modelled as a resource.
+- **2026-08-19** — Phase 7 complete. Four arms behind one `Predictor` protocol:
+  `tom`, `no_tom` (the same `InversePlanner` with the `tracked` stance deleted —
+  same planner, rationality, goal space and evidence rules), plus `frequency`
+  and `uniform` floors that get the same geometry but no mind to attribute.
+  Each arm carries its own `TheoryOfMind` so inference cannot leak between them.
+  On the staged false-belief trace: log-loss 0.60 (tom) vs 1.05 (no_tom) vs 1.15
+  / 1.31 (floors). **Top-1 action accuracy ties at 0.75** — box1 and box2 are
+  both west of her, so for most of the walk every hypothesis says "go west" and
+  the argmax cannot separate them. Log-loss, goal accuracy and belief accuracy
+  are the metrics that bite; top-1 is reported but is blunt for both arms alike.
+  The sharpest single finding: the baseline infers the **wrong goal with total
+  confidence** (`fetch key`, p=1.0) because a wrong goal is the only explanation
+  of anomalous behaviour it can represent — it cannot say "she is misinformed".
