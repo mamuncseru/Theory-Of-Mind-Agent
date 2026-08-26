@@ -8,6 +8,7 @@ from tommind.eval.scenarios import (
     TEMPLATES,
     Setup,
     build,
+    layouts_for,
     suite,
 )
 from tommind.world import AtCell, Held, InContainer, ItemLocFact, Position, world_facts
@@ -47,9 +48,18 @@ def test_seeds_vary_the_incidentals(template):
 
 def test_the_suite_covers_the_matrix():
     built = suite(seeds=range(3))
-    assert len(built) == len(TEMPLATES) * len(LAYOUTS) * 3
+    expected = sum(len(layouts_for(t, tuple(LAYOUTS))) for t in TEMPLATES) * 3
+    assert len(built) == expected
     assert {s.mode for s in built} == {"cooperative", "competitive"}
     assert {s.condition for s in built} == set(CONDITIONS)
+
+
+def test_templates_that_pin_a_layout_are_not_duplicated():
+    """The division scenarios exist for their geometry, so building them on a
+    layout that lacks the rooms they need would be meaningless."""
+    built = [s for s in suite(seeds=[0]) if s.template.startswith("coop_division")]
+    assert {s.layout_name for s in built} == {"three_room"}
+    assert len(built) == 2
 
 
 # -- the conditions mean what they say -----------------------------------
@@ -122,7 +132,12 @@ def test_goals_and_win_conditions_line_up(template):
     assert not setup.success(setup.env.state), "nobody has won before we start"
     if setup.mode == "cooperative":
         assert setup.ego_goal.dropoff is not None
-        assert setup.ego_goal == setup.other_goal, "shared objective"
+        assert setup.other_goal in setup.task_goals
+        assert setup.ego_goal in setup.task_goals
+        if len(setup.task_goals) == 1:
+            assert setup.ego_goal == setup.other_goal, "one shared objective"
+        else:
+            assert setup.ego_goal.item != setup.other_goal.item, "two jobs, one each"
     else:
         assert setup.ego_goal.dropoff is None
         assert setup.ego_goal.item == setup.other_goal.item, "one prize, two claimants"
@@ -135,14 +150,26 @@ def test_the_goal_space_contains_the_real_goal(template):
 
 
 def test_win_conditions_are_reachable_in_principle(template):
+    """Satisfy every job by fiat; the win condition should then fire."""
     setup = build(template, seed=0)
     state = setup.env.state
-    item = setup.ego_goal.item
     if setup.mode == "cooperative":
-        state.items[item] = AtCell(setup.ego_goal.dropoff)
+        for goal in setup.task_goals:
+            state.items[goal.item] = AtCell(goal.dropoff)
     else:
-        state.items[item] = Held("ego")
+        state.items[setup.ego_goal.item] = Held("ego")
     assert setup.success(state)
+
+
+def test_a_division_task_needs_both_jobs_done(template):
+    """Half the work must not count as success, or the ego could ignore its
+    partner entirely and the scenario would test nothing."""
+    setup = build(template, seed=0)
+    if len(setup.task_goals) < 2:
+        pytest.skip("not a division task")
+    state = setup.env.state
+    state.items[setup.ego_goal.item] = AtCell(setup.ego_goal.dropoff)
+    assert not setup.success(state), "one job done is not done"
 
 
 def test_both_agents_start_somewhere_sensible(template):

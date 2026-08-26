@@ -55,7 +55,7 @@ These are the decisions that make the result meaningful rather than circular.
 - [x] **Phase 8 — Scenario suite.** Cooperative and competitive scenarios with and
       without information asymmetry, including canonical false-belief structures;
       seeded generator + hand-authored diagnostic cases.
-- [ ] **Phase 9 — Ego policies.** Turning predictions into behaviour: cooperative
+- [x] **Phase 9 — Ego policies.** Turning predictions into behaviour: cooperative
       complement/belief-repair (`tell`), competitive intercept/preempt.
 - [ ] **Phase 10 — Evaluation harness.** Metrics (task success, next-action
       accuracy, belief-state accuracy, goal-inference latency, false-belief
@@ -147,3 +147,41 @@ These are the decisions that make the result meaningful rather than circular.
   never drives any behaviour; and the false-belief slice is scoped to the **goal
   item**, since beliefs about where the other agent is standing go stale
   constantly and would otherwise put every episode in the false-belief bucket.
+- **2026-08-26** — Phase 9 complete. `EgoAgent` reads the other mind *only*
+  through the `Predictor` surface, so both arms run identical policy code and
+  differ solely in what `predicted_belief()` / `most_likely_goal()` return.
+  Cooperative: commit to the job you are nearest to, and repair a partner's
+  belief when you think they lack it. Competitive: go if you know, otherwise
+  borrow their lead. Plus `run_episode`, which enforces observe → predict → act →
+  record so the distribution used to predict is the one used to score.
+
+  **Headline result.** `coop_division_false_belief`: ToM **8/8**, control
+  **0/8** — and in `coop_division_control` the two arms are step-for-step
+  identical with **zero** tells from either. The ToM arm is not simply chattier;
+  it speaks exactly when it perceives a gap.
+
+  Five bugs found on the way, four of them real:
+  1. `predicted_belief()` returned the MAP *hypothesis'* belief, so a merely-tied
+     `located:` guess was reported as fact and the ego told people things on the
+     strength of a tie-break. Now a posterior **marginal**, gated at 0.5 — with a
+     looser 0.3 bar for choosing which way to walk, since being wrong out loud
+     costs more than being wrong on your feet.
+  2. The ego committed to a job at t=0 off a flat posterior, i.e. by the
+     alphabetical order of the item names — half the time to its partner's job.
+     Now gated on confidence, and ranked by the ego's own cost-to-go.
+  3. The ego re-decided every tick and turned round in the corridor whenever the
+     posterior wobbled. Now it commits until the job is done or clashes.
+  4. The ToM model started each episode **blank**, discarding everything the two
+     agents jointly witnessed in the prologue — so the ego opened by explaining
+     something they had both just watched. The prologue now carries the model too.
+  5. Competitive prologues left the mover standing on the prize, ending episodes
+     in one move. Both racers now return to neutral ground.
+
+  **Dropped:** a "follow the better-informed rival" scenario. Sight is
+  room-scoped, so a tracking agent loses the rival at the doorway — exactly when
+  their path stops being generic and starts naming a box. Not a tuning failure
+  but a property of the world; a scenario no arm can solve is noise, not signal.
+
+  **Stated plainly:** in the competitive races the two arms are identical. Where
+  the ego already holds good information, modelling the other mind changes the
+  prediction quality but not the outcome. That is a real finding, not a gap.

@@ -1,6 +1,7 @@
 """Belief states, planning over them, and agents that act on what they believe."""
 
 from .actor import ActionRecord, BeliefDrivenActor
+from .ego import COMPETITIVE, COOPERATIVE, Decision, EgoAgent, Task
 from .belief import (
     OBSERVED,
     PRIOR,
@@ -15,6 +16,11 @@ from .planner import ACT_COST, UNREACHABLE, Goal, Planner, most_likely
 
 __all__ = [
     "ACT_COST",
+    "COMPETITIVE",
+    "COOPERATIVE",
+    "Decision",
+    "EgoAgent",
+    "Task",
     "OBSERVED",
     "PRIOR",
     "TOLD",

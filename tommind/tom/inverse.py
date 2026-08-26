@@ -39,13 +39,25 @@ from dataclasses import dataclass
 from typing import Iterable, Mapping, Sequence
 
 from ..agents import Goal, Planner, WorldBelief
-from ..world import Action, AgentPosFact, Observation, Wait
+from ..world import Action, AgentPosFact, InContainer, ItemLocFact, Observation, Wait
 from .model import TheoryOfMind
 
 #: Acting on the belief the ego attributed to them — false bits included.
 TRACKED = "tracked"
 #: Acting as though they know everything the ego knows.
 INFORMED = "informed"
+#: Prefix for "they believe the goal item is in this particular box". One stance
+#: per box, so the ego can read the *content* of a belief off a trajectory:
+#: somebody walking purposefully to box2 is somebody who thinks it is in box2.
+LOCATED = "located:"
+
+
+def located(container: str) -> str:
+    return f"{LOCATED}{container}"
+
+
+def located_container(stance: str) -> str | None:
+    return stance[len(LOCATED):] if stance.startswith(LOCATED) else None
 
 #: Probability floor for an action a hypothesis considers impossible. Small
 #: enough to be crushing evidence, non-zero so one surprise cannot permanently
@@ -90,6 +102,7 @@ class InversePlanner:
 
         self._beliefs: dict[str, WorldBelief] = {}
         self._cached: dict[Hypothesis, dict[Action, float]] = {}
+        self._time = 0
         self.evidence_count = 0
 
     # -- the cycle -------------------------------------------------------
@@ -102,6 +115,7 @@ class InversePlanner:
     ) -> None:
         """Advance every hypothesis' belief on the latest observation."""
         self.tom.update(ego_belief, ego_obs, ego_action=ego_action)
+        self._time = ego_obs.time
         self._beliefs[TRACKED] = self.tom.model
         if INFORMED in self.stances:
             self._beliefs[INFORMED] = self._project(ego_belief, ego_obs.time)
@@ -178,12 +192,48 @@ class InversePlanner:
         best = max(posterior.values())
         return min((h for h, p in posterior.items() if p == best), key=lambda h: h.describe())
 
+    def believed_location(self, item: str) -> tuple[object | None, float]:
+        """Posterior-weighted best guess at where they think ``item`` is.
+
+        A *marginal*, not the winning hypothesis' opinion. The distinction
+        matters as soon as there is more than one way to be wrong: with a flat
+        posterior the argmax hypothesis is decided by a tie-break, and reporting
+        its private guess as "what they believe" would hand downstream policy a
+        confident fabrication. Summing the mass that lands on each location
+        instead means an undecided model reports whatever the evidence actually
+        supports, which is usually the tracked belief.
+        """
+        weights: dict[object | None, float] = defaultdict(float)
+        for hypothesis, probability in self.posterior().items():
+            belief = self.belief_for(hypothesis)
+            location = belief.get(ItemLocFact(item)) if belief is not None else None
+            weights[location] += probability
+        if not weights:
+            return None, 0.0
+        best = max(weights.values())
+        winner = next(loc for loc, w in sorted(weights.items(), key=lambda kv: str(kv[0])) if w == best)
+        return winner, best
+
     def predicted_belief(self) -> WorldBelief | None:
-        """The belief of the best-supported explanation."""
+        """The ego's best estimate of the other agent's belief.
+
+        Built from the tracked belief, with the goal item's location replaced by
+        the posterior marginal — so a hypothesis only overrides perspective
+        taking once the behaviour actually supports it.
+        """
         best = self.map_hypothesis()
         if best is None:
             return None
-        return self._beliefs.get(best.stance)
+        base = self._beliefs.get(TRACKED)
+        if base is None:
+            return self.belief_for(best)
+
+        estimate = base.copy()
+        for goal in {h.goal for h in self.hypotheses}:
+            location, confidence = self.believed_location(goal.item)
+            if location is not None and confidence > 0.5:
+                estimate.believe(ItemLocFact(goal.item), location, self._time, source="inferred")
+        return estimate
 
     def most_likely_goal(self) -> Goal | None:
         marginal = self.goal_posterior()
@@ -201,8 +251,27 @@ class InversePlanner:
 
     # -- internals -------------------------------------------------------
 
+    def belief_for(self, hypothesis: Hypothesis) -> WorldBelief | None:
+        """The worldview a hypothesis proposes the other agent is acting on.
+
+        ``tracked`` and ``informed`` are shared across goals and cached. A
+        ``located:`` stance is per-hypothesis, because "they think it is in box2"
+        only means something once you say *what* they think is in box2 — so it is
+        built from the tracked belief with that one fact overwritten.
+        """
+        container = located_container(hypothesis.stance)
+        if container is None:
+            return self._beliefs.get(hypothesis.stance)
+
+        base = self._beliefs.get(TRACKED)
+        if base is None:
+            return None
+        supposed = base.copy()
+        supposed.believe(ItemLocFact(hypothesis.goal.item), InContainer(container), self._time)
+        return supposed
+
     def _distribution(self, hypothesis: Hypothesis) -> dict[Action, float]:
-        belief = self._beliefs.get(hypothesis.stance)
+        belief = self.belief_for(hypothesis)
         if belief is None:
             return {Wait(): 1.0}
         return self.planner.action_distribution(belief, self.other_id, hypothesis.goal)

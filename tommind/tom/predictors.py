@@ -36,7 +36,7 @@ from typing import Iterable, Mapping, Protocol, Sequence, runtime_checkable
 
 from ..agents import Goal, Planner, WorldBelief
 from ..world import Action, AgentPosFact, Observation, Position, Wait, action_label
-from .inverse import INFORMED, TRACKED, InversePlanner
+from .inverse import INFORMED, TRACKED, InversePlanner, located
 from .model import TheoryOfMind
 
 
@@ -105,15 +105,45 @@ class _InverseBacked:
     def stance_posterior(self) -> dict[str, float]:
         return self.inverse.stance_posterior()
 
+    def believed_location(self, item: str) -> tuple[object | None, float]:
+        """Best guess at where they think ``item`` is, with how sure we are.
+
+        Separate from :meth:`predicted_belief` because the two are used for
+        decisions with very different costs of being wrong. Telling somebody a
+        fact on a hunch is bad — it plants a claim in their head and cannot be
+        taken back — so that path takes only a confident marginal. Walking east
+        on a hunch is cheap and revisable, so a caller who is choosing a
+        direction is entitled to act on a weaker signal.
+        """
+        return self.inverse.believed_location(item)
+
     def describe(self) -> str:
         return self.inverse.describe()
 
 
 class ToMPredictor(_InverseBacked):
-    """The full theory-of-mind arm: tracked and informed worldviews both in play."""
+    """The full theory-of-mind arm.
 
-    def __init__(self, tom: TheoryOfMind, goals: Iterable[Goal], planner: Planner | None = None):
-        super().__init__("tom", tom, goals, stances=(TRACKED, INFORMED), planner=planner)
+    Three kinds of stance are in play: the belief perspective taking attributed
+    to them, the ego's own belief projected onto them, and one hypothesis per box
+    of the form "they think it is in there". The last of these lets the ego read
+    the *content* of somebody's belief off their trajectory, which is what makes
+    it possible to follow a better-informed rival to a prize the ego cannot find.
+
+    Every one of those stances is an instance of the same single capability:
+    representing a belief the ego does not itself hold. That is precisely what
+    the control cannot do, which keeps the ablation on one axis.
+    """
+
+    def __init__(
+        self,
+        tom: TheoryOfMind,
+        goals: Iterable[Goal],
+        containers: Iterable[str] = (),
+        planner: Planner | None = None,
+    ):
+        stances = (TRACKED, INFORMED) + tuple(located(c) for c in sorted(containers))
+        super().__init__("tom", tom, goals, stances=stances, planner=planner)
 
     def attributes_false_belief(self, ego_belief: WorldBelief) -> bool:
         """Does this arm currently think the other agent is wrong about something?"""
@@ -232,6 +262,7 @@ def build_predictors(
     other_id: str,
     tom_factory,
     goals: Iterable[Goal],
+    containers: Iterable[str] = (),
     planner: Planner | None = None,
 ) -> dict[str, Predictor]:
     """One fresh predictor per arm, each with its own private mind model.
@@ -241,8 +272,9 @@ def build_predictors(
     another's. ``tom_factory`` is called once per arm for that reason.
     """
     goals = list(goals)
+    containers = list(containers or ())
     return {
-        "tom": ToMPredictor(tom_factory(), goals, planner=planner),
+        "tom": ToMPredictor(tom_factory(), goals, containers=containers, planner=planner),
         "no_tom": NoToMPredictor(tom_factory(), goals, planner=planner),
         "frequency": FrequencyPredictor(other_id, tom_factory(), planner=planner),
         "uniform": UniformPredictor(other_id, tom_factory(), planner=planner),

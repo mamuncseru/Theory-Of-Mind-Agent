@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Iterable, Sequence
 
 from ..agents import Goal, WorldBelief, empty_belief
+from ..tom import TheoryOfMind
 from ..world import (
     Action,
     AgentState,
@@ -112,6 +113,17 @@ class Setup:
     condition: str  # "control" | "ignorance" | "false_belief"
     seed: int = 0
     tags: tuple[str, ...] = ()
+    #: What the ego had worked out about the partner by the time the episode
+    #: opens — the joint history, not a blank slate.
+    ego_tom_prior: WorldBelief | None = None
+    #: Everything that must be achieved by somebody. One entry for a race; two
+    #: for a division-of-labour task, where taking the wrong job means the other
+    #: is never done.
+    task_goals: list[Goal] = field(default_factory=list)
+
+    @property
+    def layout_name(self) -> str:
+        return next((tag for tag in self.tags if tag.endswith("room")), "two_room")
 
     @property
     def container_positions(self) -> dict[str, Position]:
@@ -132,6 +144,10 @@ class Setup:
         """
         key = ItemLocFact(self.other_goal.item)
         return key in self.other_false_beliefs()
+
+    def __post_init__(self) -> None:
+        if not self.task_goals:
+            self.task_goals = [self.ego_goal]
 
     def describe(self) -> str:
         return (
@@ -159,17 +175,29 @@ class _Stage:
         )
         self.env = Environment(state, turn_order=tuple(sorted(agents)))
         self.beliefs = {aid: empty_belief(aid, state) for aid in agents}
+        # The ego's model of the partner is built during the prologue too, not
+        # conjured at the starting whistle. Whatever the two of them watched
+        # together is common ground by the time the episode opens, and an ego
+        # that began with a blank model would spend the first move telling its
+        # partner something they had both just seen.
+        self.tom = (
+            TheoryOfMind("ego", "other", state.grid, {c: b.pos for c, b in state.containers.items()})
+            if {"ego", "other"} <= set(agents)
+            else None
+        )
         self.observe_all()
 
-    def observe_all(self) -> None:
+    def observe_all(self, ego_action: Action | None = None) -> None:
         for aid, belief in self.beliefs.items():
             belief.update(self.env.observe(aid))
+        if self.tom is not None:
+            self.tom.update(self.beliefs["ego"], self.env.observe("ego"), ego_action=ego_action)
 
     def do(self, agent: str, action: Action) -> None:
         result = self.env.apply(agent, action)
         if not result.ok:
             raise RuntimeError(f"prologue is not playable: {agent} could not {action.describe()} ({result.reason})")
-        self.observe_all()
+        self.observe_all(ego_action=action if agent == "ego" else None)
 
     def goto(self, agent: str, target: Position, limit: int = 60) -> None:
         grid = self.env.state.grid
@@ -292,6 +320,12 @@ def _coop_common(rng, seed, layout_name, condition):
         stage.goto("other", starts.get("B", starts["A"]))
         stage.relocate("ego", item, source, target)
 
+    # Everyone back to a neutral cell. Without this the mover ends the prologue
+    # standing on the box it just used, and the episode is over in two moves —
+    # too short to say anything about predicting behaviour.
+    stage.goto("ego", starts["A"])
+    stage.goto("other", starts.get("B", starts["A"]))
+
     goal = Goal(item, dropoff=dropoff)
     return Setup(
         name=f"coop_{condition}_{seed}",
@@ -305,6 +339,7 @@ def _coop_common(rng, seed, layout_name, condition):
         goal_space=[goal, Goal(decoy, dropoff=dropoff)],
         ego_belief=stage.beliefs["ego"],
         other_belief=stage.beliefs["other"],
+        ego_tom_prior=stage.tom.model if stage.tom else None,
         budget=40,
         success=_delivered(item, dropoff),
         condition=condition,
@@ -349,6 +384,9 @@ def _comp_common(rng, seed, layout_name, condition):
         stage.goto("other", starts.get("B", starts["A"]))
         stage.relocate("ego", item, source, target)
 
+    stage.goto("ego", starts["A"])
+    stage.goto("other", starts.get("B", starts["A"]))
+
     return Setup(
         name=f"comp_{condition}_{seed}",
         template=f"comp_{condition}",
@@ -361,6 +399,7 @@ def _comp_common(rng, seed, layout_name, condition):
         goal_space=[Goal(item), Goal(decoy)],
         ego_belief=stage.beliefs["ego"],
         other_belief=stage.beliefs["other"],
+        ego_tom_prior=stage.tom.model if stage.tom else None,
         budget=40,
         success=_held_by(item, "ego"),
         condition=condition,
@@ -369,7 +408,116 @@ def _comp_common(rng, seed, layout_name, condition):
     )
 
 
+def _coop_division(rng, seed, layout_name, condition):
+    """Two jobs, a shared dropoff, and a budget with no slack in it.
+
+    The ego's item is across the map; the partner's is two steps from where they
+    both start. Neither agent can do both jobs and finish in time, so the episode
+    turns entirely on the partner going to the right box.
+
+    Under ``false_belief`` it will not. It watched its item go into the far box
+    in room C, and while it was away in room A the ego brought the item back and
+    hid it in the box practically under their feet. Left alone the partner walks
+    the length of the map, opens an empty box, and comes back too late.
+
+    The ego cannot rescue that by doing the job itself — the arithmetic does not
+    fit. What it can do is spend its very first action saying where the thing
+    actually is; the two of them start on the same cell, so a word costs one
+    turn. That is the whole test. Telling somebody something is worth doing
+    exactly when you believe they do not already know it, so an agent that models
+    its partner as sharing its own knowledge sees nothing worth mentioning and
+    watches them go.
+
+    Under ``control`` the partner is correctly informed, there is nothing to say,
+    and both arms should simply get on with it — which is the check that the ToM
+    arm is winning by modelling a mind and not by being chattier.
+    """
+    layout = THREE_ROOM
+    boxes = {
+        "box1": Position(1, 1),    # room A — far west, and where the partner will go
+        "box2": Position(3, 3),    # room A
+        "box3": Position(8, 1),    # room B — the ego's job, two steps from the depot
+        "box4": Position(11, 3),   # room C — far east
+        "box5": Position(9, 3),    # room B — where the partner's item really is
+    }
+    depot = Position(7, 2)          # both start here, and deliver here
+    theirs, mine = rng.sample(["ball", "gem", "spanner", "coin"], 2)
+    decoy_far, truth, ego_box = "box1", "box5", "box3"
+
+    stage = _Stage(
+        layout, boxes,
+        {theirs: InContainer(decoy_far if condition == "false_belief" else truth),
+         mine: InContainer(ego_box)},
+        {"ego": depot, "other": depot},
+    )
+
+    # The ego learns where its own item is.
+    stage.show("ego", ego_box)
+    stage.do("ego", Close(ego_box))
+    stage.goto("ego", depot)
+
+    if condition == "false_belief":
+        # Both walk out to room A and watch the partner's item go into box1.
+        stage.goto("other", boxes[decoy_far])
+        stage.goto("ego", boxes[decoy_far])
+        stage.do("other", Open(decoy_far))
+        stage.do("other", Close(decoy_far))
+        # The partner carries on east to room C. Room B is not visible from room
+        # C, so when the ego brings the item back and hides it in box5, no
+        # observation of that ever reaches the partner.
+        stage.goto("other", Position(11, 2))
+        stage.relocate("ego", theirs, decoy_far, truth)
+    else:
+        # Nothing to be wrong about: both watch it go into the box it stays in.
+        stage.goto("other", boxes[truth])
+        stage.goto("ego", boxes[truth])
+        stage.do("other", Open(truth))
+        stage.do("other", Close(truth))
+
+    stage.goto("ego", depot)
+    stage.goto("other", depot)
+
+    their_goal = Goal(theirs, dropoff=depot)
+    my_goal = Goal(mine, dropoff=depot)
+
+    def both_delivered(state: WorldState) -> bool:
+        return all(state.items.get(i) == AtCell(depot) for i in (theirs, mine))
+
+    return Setup(
+        name=f"coop_division_{condition}_{seed}",
+        template=f"coop_division_{condition}",
+        mode="cooperative",
+        env=stage.env,
+        ego_id="ego",
+        other_id="other",
+        ego_goal=my_goal,
+        other_goal=their_goal,
+        goal_space=[their_goal, my_goal],
+        task_goals=[their_goal, my_goal],
+        ego_belief=stage.beliefs["ego"],
+        other_belief=stage.beliefs["other"],
+        ego_tom_prior=stage.tom.model if stage.tom else None,
+        budget=13,
+        success=both_delivered,
+        condition=condition,
+        seed=seed,
+        tags=("cooperative", "division", condition, "three_room"),
+    )
+
+
+# A "follow the better-informed rival to the prize" scenario was built here and
+# then removed. It could not be made to work, and the reason is a real property
+# of this world rather than a tuning failure: sight is room-scoped, so an agent
+# tracking a rival loses sight of them at the doorway — which is exactly the
+# moment their trajectory stops being generic and starts naming a box. By the
+# time the rival is visibly committed they are also nearly there. Reading intent
+# to steal a march needs either continuous observation or a much larger arena,
+# and a scenario no arm can solve contributes noise rather than signal.
+
+
 TEMPLATES: dict[str, Callable] = {
+    "coop_division_control": lambda rng, s, l: _coop_division(rng, s, l, "control"),
+    "coop_division_false_belief": lambda rng, s, l: _coop_division(rng, s, l, "false_belief"),
     "coop_control": lambda rng, s, l: _coop_common(rng, s, l, "control"),
     "coop_ignorance": lambda rng, s, l: _coop_common(rng, s, l, "ignorance"),
     "coop_false_belief": lambda rng, s, l: _coop_common(rng, s, l, "false_belief"),
@@ -377,6 +525,17 @@ TEMPLATES: dict[str, Callable] = {
     "comp_ignorance": lambda rng, s, l: _comp_common(rng, s, l, "ignorance"),
     "comp_false_belief": lambda rng, s, l: _comp_common(rng, s, l, "false_belief"),
 }
+
+
+#: Templates that pin their own layout, because their geometry is the point.
+TEMPLATE_LAYOUTS: dict[str, tuple[str, ...]] = {
+    "coop_division_control": ("three_room",),
+    "coop_division_false_belief": ("three_room",),
+}
+
+
+def layouts_for(template: str, available: Sequence[str]) -> tuple[str, ...]:
+    return TEMPLATE_LAYOUTS.get(template, tuple(available))
 
 
 def suite(
@@ -389,6 +548,6 @@ def suite(
     return [
         build(template, seed=seed, layout_name=layout)
         for template in chosen
-        for layout in layouts
+        for layout in layouts_for(template, layouts)
         for seed in seeds
     ]
