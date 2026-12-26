@@ -1,0 +1,96 @@
+site_name: Theory of Mind Agent
+site_description: >-
+  An agent that maintains an explicit belief model of another agent — what it
+  knows, wants, and falsely believes — compared against an otherwise identical
+  projection control on a partially observable gridworld.
+site_url: https://mamuncseru.github.io/Theory-Of-Mind-Agent/
+repo_url: https://github.com/mamuncseru/Theory-Of-Mind-Agent
+repo_name: mamuncseru/Theory-Of-Mind-Agent
+edit_uri: ""
+copyright: Research project · work in progress
+
+theme:
+  name: material
+  custom_dir: overrides
+  palette:
+    - scheme: default
+      primary: deep purple
+      accent: indigo
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - scheme: slate
+      primary: deep purple
+      accent: indigo
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+  icon:
+    repo: fontawesome/brands/github
+  features:
+    - navigation.tabs
+    - navigation.sections
+    - navigation.top
+    - navigation.footer
+    - search.highlight
+    - search.suggest
+    - content.code.copy
+    - content.code.annotate
+    - content.tabs.link
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - tables
+  - md_in_html
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+  - pymdownx.arithmatex:
+      generic: true
+  - toc:
+      permalink: true
+
+plugins:
+  - search
+
+extra_css:
+  - stylesheets/extra.css
+
+extra_javascript:
+  - javascripts/mathjax.js
+  - https://unpkg.com/mathjax@3/es5/tex-mml-chtml.js
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/mamuncseru/Theory-Of-Mind-Agent
+  generator: false
+
+nav:
+  - Home: index.md
+  - Getting Started: getting-started.md
+  - End-to-End Guide: end-to-end.md
+  - Tutorials:
+      - Overview: tutorials/index.md
+      - "01 · Emergent false beliefs": tutorials/false-beliefs.md
+      - "02 · Perspective taking and common ground": tutorials/perspective-taking.md
+      - "03 · Inverse planning over goals and stances": tutorials/inverse-planning.md
+      - "04 · Turning beliefs into action": tutorials/ego-policies.md
+  - Concepts: concepts.md
+  - Guides:
+      - Adding a predictor arm: guides/new-predictor.md
+      - Authoring a scenario: guides/new-scenario.md
+  - Results: results.md
+  - Roadmap: roadmap.md
+  - Source ↗: https://github.com/mamuncseru/Theory-Of-Mind-Agent

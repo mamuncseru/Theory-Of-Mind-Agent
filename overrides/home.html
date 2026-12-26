@@ -1,0 +1,239 @@
+{% extends "main.html" %}
+
+{% block content %}
+<style>
+  /* Landing page only: let the sections run edge to edge. */
+  .md-content__inner { margin: 0 !important; padding: 0 !important; max-width: 100% !important; }
+  .md-content__inner::before { display: none; }
+  .md-main__inner.md-grid { margin-top: 0 !important; max-width: 100% !important; }
+  .md-content { max-width: 100% !important; }
+</style>
+
+{# ══════════════════════════════════════════════════════════════
+   HERO
+══════════════════════════════════════════════════════════════ #}
+<section class="ag-hero">
+  <div class="ag-hero__inner">
+    <div>
+      <span class="ag-badge">Offline simulator</span>
+      <span class="ag-badge ag-badge--wip">Work in progress</span>
+      <h1>Modelling another mind,<br><em>without scripting it.</em></h1>
+      <p class="ag-hero__sub">
+        An agent that tracks what another agent knows, wants, and falsely
+        believes — by intersecting sightlines and running Bayesian inverse
+        planning — measured against an identical control that projects its own
+        beliefs onto everyone else.
+      </p>
+      <div class="ag-hero__actions">
+        <a href="getting-started/" class="ag-btn ag-btn--primary">Get started →</a>
+        <a href="results/" class="ag-btn ag-btn--outline">See the results</a>
+      </div>
+    </div>
+    <div class="ag-hero__code">
+      <div class="ag-window">
+        <div class="ag-window__bar">
+          <span class="ag-window__dot"></span><span class="ag-window__dot"></span><span class="ag-window__dot"></span>
+          <span class="ag-window__title">run_matrix(suite(seeds=range(8))) · 112 scenarios</span>
+        </div>
+<pre><span class="cm"># coop_division_false_belief (8 seeds, budget=13)</span>
+<span class="kw">arm        success  log-loss  belief_acc  told</span>
+<span class="hl">tom        <span class="ok">8/8</span>      <span class="ok">0.760</span>     <span class="ok">1.000</span>       8/8</span><span class="lo">no_tom     <span class="bad">0/8</span>      <span class="bad">3.642</span>     <span class="bad">0.000</span>       0/8</span>
+<span class="cm"># coop_division_control (partner informed, 8 seeds)</span>
+tom        <span class="num">8/8</span>      0.726     1.000       0/8
+no_tom     <span class="num">8/8</span>      0.587     1.000       0/8
+
+<span class="cm"># same planner, same policy code, same goal space.</span>
+<span class="cm"># only the ability to represent another worldview differs.</span></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# ══════════════════════════════════════════════════════════════
+   THE QUESTION
+══════════════════════════════════════════════════════════════ #}
+<section class="ag-section">
+  <div class="ag-section__inner">
+    <div class="ag-section__label">The question</div>
+    <h2>Does an explicit theory-of-mind model earn its keep?</h2>
+    <div class="ag-question">
+      When two agents act in a partially observable world, does maintaining an
+      explicit model of what the other agent knows, wants, and falsely believes
+      beat an identical agent that assumes everyone knows what it knows?
+    </div>
+    <p class="ag-section__desc">
+      When both agents observe the same world, projection is hard to beat.
+      Information asymmetry is where it breaks: if Alice leaves the room and Bob
+      moves the ball to another box, Alice will walk to where the ball
+      <em>was</em>. A projection control predicts the wrong room — and invents a
+      wrong goal to explain her detour — while a theory-of-mind agent tracks
+      common ground, infers the stale belief, and knows when a single
+      <code>Tell</code> will save the episode.
+    </p>
+  </div>
+</section>
+
+{# ══════════════════════════════════════════════════════════════
+   DESIGN PRINCIPLES
+══════════════════════════════════════════════════════════════ #}
+<section class="ag-section ag-section--alt">
+  <div class="ag-section__inner">
+    <div class="ag-section__label">Design commitments</div>
+    <h2>Four rules that keep the result non-circular</h2>
+    <p class="ag-section__desc">
+      A theory-of-mind benchmark is easy to rig by accident. These commitments
+      are built into the simulator and checked by the 321-test suite.
+    </p>
+    <div class="ag-grid">
+      <div class="ag-card">
+        <div class="ag-card__icon">👁️</div>
+        <h3>Emergent false beliefs</h3>
+        <p>Every scenario plays a real prologue: the partner walks to a box,
+          opens it, leaves the room, and the item moves. Nobody ever writes
+          <code>false_belief = True</code>.</p>
+      </div>
+      <div class="ag-card">
+        <div class="ag-card__icon">🧭</div>
+        <h3>Belief-driven partner</h3>
+        <p>The partner is a <code>BeliefDrivenActor</code> planning over its own
+          <code>WorldBelief</code>, not a script. A stale belief produces real
+          detours, empty-box surprise, and re-routing.</p>
+      </div>
+      <div class="ag-card">
+        <div class="ag-card__icon">⚖️</div>
+        <h3>Single-axis ablation</h3>
+        <p><code>NoToMPredictor</code> is the same <code>InversePlanner</code>
+          with only the <code>INFORMED</code> stance, driving identical
+          <code>EgoAgent</code> policy code. Only perspective representation
+          differs.</p>
+      </div>
+      <div class="ag-card">
+        <div class="ag-card__icon">🔍</div>
+        <h3>Readable ground truth</h3>
+        <p>Because the partner is simulated, the scorer reads its real internal
+          <code>WorldBelief</code> (never exposed to the ego) to measure belief
+          accuracy directly rather than by proxy.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# ══════════════════════════════════════════════════════════════
+   FINDINGS
+══════════════════════════════════════════════════════════════ #}
+<section class="ag-section">
+  <div class="ag-section__inner">
+    <div class="ag-section__label">What the numbers say</div>
+    <h2>Prediction moves the outcome when belief gates the task</h2>
+    <p class="ag-section__desc">
+      112 scenarios across 8 templates, 2 layouts and 8 seeds, all offline on
+      CPU. Full tables across all four arms are on the
+      <a href="results/">results page</a>.
+    </p>
+    <div class="ag-grid">
+      <div class="ag-card">
+        <div class="ag-stat">8/8 <small>vs 0/8</small></div>
+        <h3>False-belief division of labour</h3>
+        <p>On <code>coop_division_false_belief</code>, ToM speaks on turn 0 to
+          repair the partner's stale belief and finishes every seed.
+          <code>no_tom</code> never speaks and misses every deadline.</p>
+      </div>
+      <div class="ag-card">
+        <div class="ag-stat">0/8 <small>tells</small></div>
+        <h3>Identical on the control</h3>
+        <p>On <code>coop_division_control</code>, both arms finish 8/8 in
+          exactly 9.0 steps with zero tells. ToM is not chattier — it speaks
+          only when it models a knowledge gap.</p>
+      </div>
+      <div class="ag-card">
+        <div class="ag-stat">1.000 <small>vs 0.000</small></div>
+        <h3>Belief accuracy under false belief</h3>
+        <p>Restricted to visible steps where the partner's belief diverges from
+          the world (40 episodes), ToM models the partner's belief with 1.000
+          accuracy and 0.893 log-loss vs 1.377 for <code>no_tom</code>.</p>
+      </div>
+      <div class="ag-card">
+        <div class="ag-stat">95.7% <small>vs wrong goal</small></div>
+        <h3>Inverse planning explains detours</h3>
+        <p>When a misled partner walks to an empty box, ToM puts 95.7% mass on
+          the true goal under <code>[tracked]</code>; <code>no_tom</code>
+          invents the decoy goal at 82.9% confidence.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# ══════════════════════════════════════════════════════════════
+   TUTORIALS
+══════════════════════════════════════════════════════════════ #}
+<section class="ag-section ag-section--alt">
+  <div class="ag-section__inner">
+    <div class="ag-section__label">Learn by doing</div>
+    <h2>Tutorials</h2>
+    <p class="ag-section__desc">Every tutorial runs offline on CPU in seconds — no GPU and no API key.</p>
+    <div class="ag-grid">
+      <a href="tutorials/false-beliefs/" class="ag-tut">
+        <div class="ag-tut__head"><div class="ag-tut__num">Tutorial 01</div><h3>Emergent false beliefs</h3></div>
+        <div class="ag-tut__body">
+          <p>Build a Sally–Anne scenario by playing a prologue and watch a
+            <code>BeliefDrivenActor</code> walk to an empty box, rule it out,
+            and re-route.</p>
+          <div class="ag-tags"><span class="ag-tag">World &amp; Belief</span><span class="ag-tag">CPU</span><span class="ag-tag">10 min</span></div>
+          <span class="ag-tut__link">Read tutorial →</span>
+        </div>
+      </a>
+      <a href="tutorials/perspective-taking/" class="ag-tut">
+        <div class="ag-tut__head"><div class="ag-tut__num">Tutorial 02</div><h3>Perspective taking and common ground</h3></div>
+        <div class="ag-tut__body">
+          <p>Attribute observations only over the intersection of sightlines,
+            freeze unobserved facts, and derive false beliefs from
+            disagreement.</p>
+          <div class="ag-tags"><span class="ag-tag">TheoryOfMind</span><span class="ag-tag">CPU</span><span class="ag-tag">10 min</span></div>
+          <span class="ag-tut__link">Read tutorial →</span>
+        </div>
+      </a>
+      <a href="tutorials/inverse-planning/" class="ag-tut">
+        <div class="ag-tut__head"><div class="ag-tut__num">Tutorial 03</div><h3>Inverse planning over goals and stances</h3></div>
+        <div class="ag-tut__body">
+          <p>Compare <code>ToMPredictor</code> against
+            <code>NoToMPredictor</code> on a false-belief detour and watch the
+            control invent a wrong goal.</p>
+          <div class="ag-tags"><span class="ag-tag">Bayesian ToM</span><span class="ag-tag">CPU</span><span class="ag-tag">15 min</span></div>
+          <span class="ag-tut__link">Read tutorial →</span>
+        </div>
+      </a>
+      <a href="tutorials/ego-policies/" class="ag-tut">
+        <div class="ag-tut__head"><div class="ag-tut__num">Tutorial 04</div><h3>Turning beliefs into action</h3></div>
+        <div class="ag-tut__body">
+          <p>Run the cooperative division-of-labour task and its control to see
+            when belief repair via <code>Tell</code> wins the episode.</p>
+          <div class="ag-tags"><span class="ag-tag">EgoAgent</span><span class="ag-tag">CPU</span><span class="ag-tag">10 min</span></div>
+          <span class="ag-tut__link">Read tutorial →</span>
+        </div>
+      </a>
+    </div>
+  </div>
+</section>
+
+{# ══════════════════════════════════════════════════════════════
+   QUICK START
+══════════════════════════════════════════════════════════════ #}
+<section class="ag-section">
+  <div class="ag-section__inner">
+    <div class="ag-section__label">Quick start</div>
+    <h2>From clone to full 112-scenario matrix in under a minute</h2>
+    <p class="ag-section__desc">Everything runs offline on Python 3.11+ with no GPU and no API key.</p>
+    <div class="ag-steps">
+      <div class="ag-step"><div class="ag-step__num">01</div><h4>Clone</h4>
+        <p><code>git clone https://github.com/mamuncseru/Theory-Of-Mind-Agent</code></p></div>
+      <div class="ag-step"><div class="ag-step__num">02</div><h4>Install</h4>
+        <p><code>python3.11 -m venv .venv &amp;&amp; .venv/bin/pip install -r requirements.txt</code></p></div>
+      <div class="ag-step"><div class="ag-step__num">03</div><h4>Verify</h4>
+        <p><code>.venv/bin/python -m pytest</code> — 321 passed, 6 skipped in ~2 s</p></div>
+      <div class="ag-step"><div class="ag-step__num">04</div><h4>Run the matrix</h4>
+        <p><code>run_matrix(suite(seeds=range(8)))</code> across all 4 arms and 112 scenarios</p></div>
+    </div>
+    <a href="getting-started/" class="ag-btn ag-btn--primary">Read the full guide →</a>
+  </div>
+</section>
+{% endblock %}
